@@ -412,7 +412,7 @@ Impact: Prompt generator will restrict all database queries to Drizzle schemas.`
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                       <div className="flex items-center gap-3">
-                        <Logo markClassName="size-7 sm:size-8 rounded-xl" wordmarkClassName="text-lg sm:text-xl font-extrabold text-white" gradientId="bvc-cmp-brand" />
+                        <Logo markClassName="size-7 sm:size-8" wordmarkClassName="text-lg sm:text-xl font-extrabold text-white" />
                       </div>
                       <span className="rounded-full bg-[#BEF264] px-3 sm:px-3.5 py-1 text-[10px] sm:text-xs font-extrabold text-[#0F172A] shadow-xs uppercase tracking-wider">
                         Rekomendasi Vibe Coder
@@ -565,7 +565,7 @@ Impact: Prompt generator will restrict all database queries to Drizzle schemas.`
       </section>
 
       {/* 7. Pricing & Plans Section */}
-      <section id="pricing" className="relative z-10 py-20 sm:py-28">
+      <section id="pricing" className="relative z-10 scroll-mt-24 py-20 sm:scroll-mt-28 sm:py-28">
         <SectionDivider label="HARGA & PAKET" icon={Tag} />
 
         <div className="mx-auto max-w-6xl px-6 mt-6">
@@ -650,7 +650,7 @@ Impact: Prompt generator will restrict all database queries to Drizzle schemas.`
           <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-5 pb-12 border-b border-slate-100">
             {/* Brand Column */}
             <div className="lg:col-span-2 space-y-4">
-              <Logo wordmarkClassName="text-base font-extrabold text-[#0F172A]" markClassName="size-8" gradientId="bvc-footer-main" />
+              <Logo wordmarkClassName="text-base font-extrabold text-[#0F172A]" markClassName="size-8" />
               <p className="text-slate-500 max-w-sm leading-relaxed text-xs">
                 Lapisan perencanaan arsitektur AI untuk Vibe Coding. Memandu ide mentah menjadi PRD terstruktur & task prompt presisi untuk Claude Code, Cursor, dan Windsurf.
               </p>

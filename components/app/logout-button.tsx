@@ -15,7 +15,7 @@ export function LogoutButton() {
       size="sm"
       disabled={pending}
       onClick={() => triggerNavProgress()}
-      className="h-8 gap-1.5 rounded-full px-3 text-tiny text-muted-foreground hover:bg-danger-soft hover:text-danger border border-transparent hover:border-danger-soft-border transition-warm cursor-pointer disabled:opacity-75 lg:h-10 lg:gap-2 lg:px-4 lg:text-small"
+      className="h-8 gap-1.5 rounded-full px-3 text-tiny text-muted-foreground hover:bg-danger-soft hover:text-danger border border-transparent hover:border-danger-soft-border transition-warm cursor-pointer disabled:opacity-75 lg:h-11 lg:gap-2 lg:px-4 lg:text-small"
     >
       {pending ? (
         <>

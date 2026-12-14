@@ -17,20 +17,19 @@ export default async function AppLayout({
   const userInitial = user.email ? user.email.charAt(0).toUpperCase() : "U";
 
   return (
-    <div className="flex min-h-screen flex-1 flex-col bg-warm-canvas">
+    <div className="flex min-h-screen flex-1 flex-col bg-warm-canvas [--app-navbar-height:3.5rem] lg:[--app-navbar-height:5rem]">
       {/* Top Navbar */}
-      <header className="surface-glass sticky top-0 z-40 border-b border-border/60 backdrop-blur-md">
-        <div className="mx-auto flex h-14 w-full max-w-content items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:h-18">
+      <header className="surface-glass sticky top-0 z-40 h-[var(--app-navbar-height)] shrink-0 border-b border-border/60 backdrop-blur-md">
+        <div className="mx-auto flex h-full w-full max-w-content items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
           <div className="flex shrink-0 items-center gap-2 sm:gap-4 lg:gap-5">
             <Link
               href="/projects"
-              className="group flex items-center gap-2.5 transition-warm focus-visible:outline-none lg:min-h-10 lg:rounded-lg lg:focus-visible:outline-2 lg:focus-visible:outline-offset-2 lg:focus-visible:outline-ring"
+              className="group flex items-center gap-2.5 transition-warm focus-visible:outline-none lg:min-h-11 lg:rounded-lg lg:focus-visible:outline-2 lg:focus-visible:outline-offset-2 lg:focus-visible:outline-ring"
               title="Dashboard Project"
             >
               <Logo
-                markClassName="rounded-lg transition-warm group-hover:scale-105 lg:size-9"
-                wordmarkClassName="text-[#0F172A] font-extrabold text-sm sm:text-h3 lg:text-xl font-heading"
-                gradientId="bvc-app-hdr"
+                markClassName="transition-warm group-hover:scale-105 lg:size-10"
+                wordmarkClassName="text-[#0F172A] font-extrabold text-sm sm:text-h3 lg:text-2xl font-heading"
               />
             </Link>
 
@@ -47,7 +46,7 @@ export default async function AppLayout({
             {/* Subscription Link */}
             <Link
               href="/subscription"
-              className="inline-flex items-center gap-1.5 rounded-full border border-brand-soft-border bg-brand-soft/80 px-2.5 sm:px-3 py-1 text-tiny font-bold text-brand-stronger shadow-warm-xs transition-warm hover:bg-brand-soft hover:shadow-warm-sm hover:scale-105 lg:min-h-10 lg:gap-2 lg:px-4 lg:text-small"
+              className="inline-flex items-center gap-1.5 rounded-full border border-brand-soft-border bg-brand-soft/80 px-2.5 sm:px-3 py-1 text-tiny font-bold text-brand-stronger shadow-warm-xs transition-warm hover:bg-brand-soft hover:shadow-warm-sm hover:scale-105 lg:min-h-11 lg:gap-2 lg:px-4 lg:text-small"
             >
               <CreditCard className="size-3.5 text-brand-strong lg:size-4" />
               <span className="hidden sm:inline">Berlangganan</span>
@@ -55,7 +54,7 @@ export default async function AppLayout({
             </Link>
 
             {/* User Profile Pill */}
-            <div className="flex items-center gap-2 rounded-full border border-border/90 bg-card px-2 py-1 text-tiny text-foreground shadow-warm-xs transition-warm hover:border-brand-strong/30 hover:shadow-warm-sm lg:min-h-10 lg:px-3">
+            <div className="flex items-center gap-2 rounded-full border border-border/90 bg-card px-2 py-1 text-tiny text-foreground shadow-warm-xs transition-warm hover:border-brand-strong/30 hover:shadow-warm-sm lg:min-h-11 lg:px-3">
               <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-soft border border-brand-soft-border font-mono text-[11px] font-bold text-brand-stronger leading-none shadow-warm-xs lg:size-7 lg:text-xs">
                 {userInitial}
               </span>

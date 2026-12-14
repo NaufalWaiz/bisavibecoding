@@ -81,9 +81,8 @@ export function LandingNavbar() {
           {/* Logo */}
           <Link href="/" className="group flex items-center gap-2 shrink-0">
             <Logo
-              markClassName="size-7 rounded-lg transition-transform group-hover:scale-105"
+              markClassName="size-7 transition-transform group-hover:scale-105"
               wordmarkClassName="text-sm sm:text-base font-extrabold text-[#0F172A] tracking-tight"
-              gradientId="bvc-floating-logo"
             />
           </Link>
 
@@ -202,9 +201,8 @@ export function LandingNavbar() {
                   className="flex items-center gap-2"
                 >
                   <Logo
-                    markClassName="size-7 rounded-lg"
+                    markClassName="size-7"
                     wordmarkClassName="text-sm font-extrabold text-white tracking-tight"
-                    gradientId="bvc-mobile-logo"
                   />
                 </Link>
 

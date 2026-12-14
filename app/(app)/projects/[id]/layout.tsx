@@ -143,7 +143,7 @@ export default async function ProjectLayout({
       <WorkflowPipelineNav
         projectId={project.id}
         {...pipelineInput}
-        className="sticky top-14 z-30"
+        className="sticky top-[var(--app-navbar-height)] z-30"
       />
 
       <div className="min-w-0 animate-fade-up">{children}</div>
