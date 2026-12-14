@@ -35,8 +35,8 @@ const COPY = {
   },
   register: {
     title: "Mulai dari satu kalimat ide",
-    subtitle: "Buat akun gratis untuk merencanakan project pertamamu.",
-    submit: "Buat Akun Gratis",
+    subtitle: "Buat akun untuk merencanakan project pertamamu.",
+    submit: "Buat Akun",
     altText: "Sudah memiliki akun?",
     altHref: "/login",
     altLabel: "Masuk Akun",

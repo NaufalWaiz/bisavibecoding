@@ -15,16 +15,16 @@ export function LogoutButton() {
       size="sm"
       disabled={pending}
       onClick={() => triggerNavProgress()}
-      className="h-8 gap-1.5 rounded-full px-3 text-tiny text-muted-foreground hover:bg-danger-soft hover:text-danger border border-transparent hover:border-danger-soft-border transition-warm cursor-pointer disabled:opacity-75"
+      className="h-8 gap-1.5 rounded-full px-3 text-tiny text-muted-foreground hover:bg-danger-soft hover:text-danger border border-transparent hover:border-danger-soft-border transition-warm cursor-pointer disabled:opacity-75 lg:h-10 lg:gap-2 lg:px-4 lg:text-small"
     >
       {pending ? (
         <>
-          <Loader2 className="size-3.5 animate-spin text-danger" />
+          <Loader2 className="size-3.5 animate-spin text-danger lg:size-4" />
           <span className="hidden sm:inline font-semibold text-danger">Mengeluarkan…</span>
         </>
       ) : (
         <>
-          <LogOut className="size-3.5" />
+          <LogOut className="size-3.5 lg:size-4" />
           <span className="hidden sm:inline">Keluar</span>
         </>
       )}
