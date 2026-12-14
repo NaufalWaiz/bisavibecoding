@@ -119,7 +119,7 @@ export function LandingNavbar() {
               onClick={() => triggerNavProgress()}
               className="group inline-flex items-center gap-1.5 rounded-full bg-[#BEF264] pl-3.5 pr-1.5 py-1.5 text-xs font-extrabold text-[#0F172A] shadow-xs transition-all hover:bg-[#a3e635] hover:scale-[1.02] active:scale-95"
             >
-              <span>Mulai Gratis</span>
+              <span>Buat Akun</span>
               <div className="flex size-5 items-center justify-center rounded-full bg-[#0F172A] transition-transform group-hover:translate-x-0.5">
                 <ArrowUpRight className="size-3 text-[#BEF264]" />
               </div>
@@ -274,7 +274,7 @@ export function LandingNavbar() {
                   className="group flex w-full items-center justify-center gap-2 rounded-2xl bg-[#BEF264] py-3 text-sm font-extrabold text-[#0F172A] shadow-md transition-all hover:bg-[#a3e635] active:scale-[0.98]"
                 >
                   <Sparkles className="size-4 text-[#0F172A]" />
-                  <span>Mulai Gratis Sekarang</span>
+                  <span>Buat Akun</span>
                   <ArrowUpRight className="size-4 text-[#0F172A] transition-transform group-hover:translate-x-0.5" />
                 </Link>
 

@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { Reveal } from "@/components/motion/reveal";
-import { triggerNavProgress } from "@/components/ui/navigation-progress";
 import { InteractiveHeroPreview } from "@/components/landing/interactive-hero-preview";
 import { WikoDashboardMock } from "@/components/landing/wiko-dashboard-mock";
 import { TechMarquee } from "@/components/landing/marquee";
@@ -625,7 +624,7 @@ Impact: Prompt generator will restrict all database queries to Drizzle schemas.`
                   Mulai atur project-mu, sesuai caramu.
                 </h2>
                 <p className="mx-auto mt-4 max-w-xl text-base text-slate-300 leading-relaxed font-medium">
-                  Daftar gratis sekarang dan ubah ide mentah pertamamu menjadi rencana PRD & prompt yang siap ditempel ke Claude Code atau Cursor.
+                  Buat akun untuk memilih paket dan mulai menyusun PRD serta prompt untuk Claude Code atau Cursor.
                 </p>
 
                 <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
@@ -633,7 +632,7 @@ Impact: Prompt generator will restrict all database queries to Drizzle schemas.`
                     href="/register"
                     className="group inline-flex items-center gap-3 rounded-full bg-[#BEF264] pl-8 pr-2.5 py-3 text-sm font-extrabold text-[#0F172A] shadow-xl shadow-[#BEF264]/20 transition-all hover:bg-[#a3e635] hover:scale-[1.03]"
                   >
-                    <span>Coba Gratis Sekarang</span>
+                    <span>Buat Akun</span>
                     <div className="flex size-8 items-center justify-center rounded-full bg-[#0F172A] transition-transform group-hover:translate-x-1">
                       <ArrowUpRight className="size-4 text-[#BEF264]" />
                     </div>
