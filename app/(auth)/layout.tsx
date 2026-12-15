@@ -23,9 +23,8 @@ export default function AuthLayout({
       <header className="mx-auto flex h-20 w-full max-w-6xl items-center justify-between px-6">
         <Link href="/" className="group transition-transform hover:scale-105">
           <Logo
-            markClassName="shadow-warm-brand rounded-[10px] transition-transform group-hover:scale-105"
+            markClassName="transition-transform group-hover:scale-105"
             wordmarkClassName="text-h3"
-            gradientId="bvc-auth-header"
           />
         </Link>
 

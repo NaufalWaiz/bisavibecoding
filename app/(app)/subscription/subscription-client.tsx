@@ -3,9 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowUpRight, CreditCard, QrCode } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CreditCard, Landmark, QrCode, Wallet } from "lucide-react";
 import { BillingCyclePicker } from "@/components/billing-cycle-picker";
-import { PlanPrice } from "@/components/plan-price";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,6 +24,13 @@ import {
   type BillingCycle,
 } from "@/lib/subscription-plans";
 import { cn } from "@/lib/utils";
+import { SubscriptionPlanCard } from "./subscription-plan-card";
+
+const paymentOptions = [
+  { icon: QrCode, label: "QRIS" },
+  { icon: Wallet, label: "E-wallet" },
+  { icon: Landmark, label: "Virtual Account" },
+] as const;
 
 export function SubscriptionClient({
   profilePlan,
@@ -40,138 +46,143 @@ export function SubscriptionClient({
 
   return (
     <div className="mx-auto max-w-6xl">
-      <Link
-        href="/projects"
-        className="inline-flex min-h-9 items-center gap-2 rounded-lg text-small font-semibold text-muted-foreground transition-warm hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        <ArrowLeft className="size-4" aria-hidden />
-        Kembali ke dashboard
-      </Link>
+      <nav aria-label="Navigasi langganan" className="flex flex-wrap justify-between gap-x-4 gap-y-1">
+        <Link
+          href="/projects"
+          className="inline-flex min-h-10 items-center gap-2 rounded-lg text-small font-semibold text-muted-foreground transition-warm hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <ArrowLeft className="size-4" aria-hidden />
+          Kembali ke dashboard
+        </Link>
+        <Link
+          href="/subscription/status"
+          className="inline-flex min-h-10 items-center gap-2 rounded-lg text-small font-semibold text-brand-stronger underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <CreditCard className="size-4" aria-hidden />
+          Status pembayaran
+        </Link>
+      </nav>
 
-      <header className="mt-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-h1 text-foreground">Paket berlangganan</h1>
-          <p className="mt-2 text-small text-muted-foreground">
+      <section className="mt-3 rounded-[2rem] bg-[radial-gradient(ellipse_at_40%_0%,#edf7de,transparent_62%),radial-gradient(ellipse_at_95%_45%,#e5f2eb,transparent_58%)] px-1 pb-6 pt-7 sm:px-5 sm:pb-8 sm:pt-9 lg:px-7">
+        <header className="text-center">
+          <h1 className="font-heading text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
+            Paket berlangganan
+          </h1>
+          <p className="mx-auto mt-3 max-w-md text-small text-muted-foreground sm:text-base">
             Pilih periode pembayaran dan kuota PRD yang sesuai kebutuhanmu.
           </p>
-        </div>
-        <BillingCyclePicker value={cycle} onChange={setCycle} />
-      </header>
+          <BillingCyclePicker value={cycle} onChange={setCycle} className="mt-5 bg-white/90" />
+        </header>
 
-      <div className="mt-6 grid gap-4 md:grid-cols-3">
-        {SUBSCRIPTION_PLANS.map((plan) => {
-          const availableLink =
-            plan.id === "starter" && cycle === "monthly" ? starterSandboxLink : undefined;
-          const canSwitchToSandbox = plan.id === "starter" && cycle === "annual" && !!starterSandboxLink;
-          const isCurrent = plan.id === currentPlan?.id;
-          const price = plan.prices[cycle];
-          const quota = getPlanQuotaLabel(plan);
+        <div className="mt-6 grid gap-4 md:grid-cols-3 lg:mt-9 lg:gap-5">
+          {SUBSCRIPTION_PLANS.map((plan) => {
+            const availableLink =
+              plan.id === "starter" && cycle === "monthly" ? starterSandboxLink : undefined;
+            const canSwitchToSandbox = plan.id === "starter" && cycle === "annual" && !!starterSandboxLink;
+            const isCurrent = plan.id === currentPlan?.id;
+            const price = plan.prices[cycle];
+            const quota = getPlanQuotaLabel(plan);
 
-          return (
-            <article
-              key={plan.id}
-              className={cn(
-                "flex flex-col rounded-2xl border border-border/80 bg-card p-5 sm:p-6",
-                plan.id === "pro" && "border-brand-soft-border bg-brand-soft/20",
-              )}
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-heading text-h2 text-foreground">{plan.name}</h2>
-                {isCurrent && (
-                  <span className="rounded-full bg-surface-sunken px-2.5 py-1 text-tiny font-medium text-muted-foreground">
-                    Paket di profil
-                  </span>
-                )}
-              </div>
-              <p className="mt-2 text-small text-muted-foreground md:min-h-14">{plan.description}</p>
+            return (
+              <SubscriptionPlanCard
+                key={plan.id}
+                plan={plan}
+                cycle={cycle}
+                isCurrent={isCurrent}
+              >
+                <Dialog>
+                  <DialogTrigger asChild>
+                    <Button
+                      variant={availableLink ? "default" : "outline"}
+                      className={cn(
+                        "h-11 w-full rounded-full font-bold",
+                        plan.id === "pro" && "border-[#b6dc94] bg-[#cdecae] text-emerald-950 hover:bg-[#bfe597] hover:text-emerald-950",
+                      )}
+                    >
+                      Pilih {plan.name}
+                      <ArrowUpRight className="size-4" aria-hidden />
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+                    <DialogHeader className="pr-8">
+                      <DialogTitle>Ringkasan pembayaran</DialogTitle>
+                      <DialogDescription>
+                        Pembayaran uji dilakukan melalui Midtrans Sandbox.
+                      </DialogDescription>
+                    </DialogHeader>
 
-              <PlanPrice plan={plan} cycle={cycle} />
+                    <dl className="space-y-3 rounded-xl border border-border bg-surface-sunken/60 p-4">
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-muted-foreground">Paket</dt>
+                        <dd className="text-right font-semibold">{plan.name} · {quota}</dd>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-muted-foreground">Periode</dt>
+                        <dd className="font-semibold">{billing.label}</dd>
+                      </div>
+                      <div className="flex justify-between gap-3 border-t border-border pt-3">
+                        <dt className="font-semibold">Total bayar</dt>
+                        <dd className="font-heading text-h3 font-bold tabular-nums">{formatRupiah(price)}</dd>
+                      </div>
+                    </dl>
 
-              <p className="mb-5 mt-5 border-t border-border/70 pt-4 text-small font-semibold">{quota}</p>
-
-              <Dialog>
-                <DialogTrigger asChild>
-                  <Button variant={availableLink ? "default" : "outline"} className="mt-auto w-full">
-                    Pilih {plan.name}
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
-                  <DialogHeader className="pr-8">
-                    <DialogTitle>Ringkasan pembayaran</DialogTitle>
-                    <DialogDescription>
-                      Pembayaran uji dilakukan melalui Midtrans Sandbox.
-                    </DialogDescription>
-                  </DialogHeader>
-
-                  <dl className="space-y-3 rounded-xl border border-border bg-surface-sunken/60 p-4">
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-muted-foreground">Paket</dt>
-                      <dd className="text-right font-semibold">{plan.name} · {quota}</dd>
-                    </div>
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-muted-foreground">Periode</dt>
-                      <dd className="font-semibold">{billing.label}</dd>
-                    </div>
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-muted-foreground">Metode</dt>
-                      <dd className="inline-flex items-center gap-1.5 font-semibold">
-                        <QrCode className="size-4" aria-hidden />
-                        QRIS
-                      </dd>
-                    </div>
-                    <div className="flex justify-between gap-3 border-t border-border pt-3">
-                      <dt className="font-semibold">Total bayar</dt>
-                      <dd className="font-heading text-h3 font-bold tabular-nums">{formatRupiah(price)}</dd>
-                    </div>
-                  </dl>
-
-                  <p className="text-tiny text-muted-foreground">
-                    {availableLink
-                      ? "Checkout terbuka di tab baru. Ikuti batas waktu pembayaran yang ditampilkan Midtrans."
-                      : "Link Sandbox belum tersedia untuk kombinasi paket dan periode ini."}
-                  </p>
-
-                  <DialogFooter>
-                    {availableLink ? (
-                      <Button asChild className="w-full">
-                        <a
-                          href={availableLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(event) => {
-                            if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
-                              router.push("/subscription/status");
-                            }
-                          }}
-                        >
-                          Lanjut ke pembayaran
-                          <ArrowUpRight className="size-4" aria-hidden />
-                        </a>
-                      </Button>
-                    ) : canSwitchToSandbox ? (
-                      <DialogClose asChild>
-                        <Button variant="outline" className="w-full" onClick={() => setCycle("monthly")}>
-                          Lihat Starter bulanan untuk uji bayar
-                        </Button>
-                      </DialogClose>
-                    ) : (
-                      <Button disabled className="w-full">Lanjut ke pembayaran</Button>
+                    {availableLink && (
+                      <div>
+                        <h3 className="font-semibold">Metode di checkout Midtrans</h3>
+                        <ul className="mt-2 flex flex-wrap gap-2 text-tiny text-muted-foreground">
+                          {paymentOptions.map(({ icon: Icon, label }) => (
+                            <li key={label} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5">
+                              <Icon className="size-3.5" aria-hidden />
+                              {label}
+                            </li>
+                          ))}
+                        </ul>
+                        <p className="mt-2 text-tiny text-muted-foreground">
+                          Pilih metode dari kanal yang aktif di Midtrans.
+                        </p>
+                      </div>
                     )}
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-            </article>
-          );
-        })}
-      </div>
 
-      <Link
-        href="/subscription/status"
-        className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-lg text-small font-semibold text-brand-stronger underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        <CreditCard className="size-4" aria-hidden />
-        Status pembayaran
-      </Link>
+                    <p className="text-tiny text-muted-foreground">
+                      {availableLink
+                        ? "Checkout terbuka di tab baru. Ikuti batas waktu pembayaran yang ditampilkan Midtrans."
+                        : "Link Sandbox belum tersedia untuk kombinasi paket dan periode ini."}
+                    </p>
+
+                    <DialogFooter>
+                      {availableLink ? (
+                        <Button asChild className="w-full">
+                          <a
+                            href={availableLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(event) => {
+                              if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+                                router.push("/subscription/status");
+                              }
+                            }}
+                          >
+                            Pilih metode di Midtrans
+                            <ArrowUpRight className="size-4" aria-hidden />
+                          </a>
+                        </Button>
+                      ) : canSwitchToSandbox ? (
+                        <DialogClose asChild>
+                          <Button variant="outline" className="w-full" onClick={() => setCycle("monthly")}>
+                            Lihat Starter bulanan untuk uji bayar
+                          </Button>
+                        </DialogClose>
+                      ) : (
+                        <Button disabled className="w-full">Lanjut ke pembayaran</Button>
+                      )}
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              </SubscriptionPlanCard>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }

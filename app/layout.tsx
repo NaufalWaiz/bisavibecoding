@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     "Ubah ide mentah jadi PRD yang matang, lalu jadi task siap tempel ke AI coding agent.",
   applicationName: "bisavibecoding",
   icons: {
-    icon: "/icon.svg",
+    icon: { url: "/icon.svg", type: "image/svg+xml", sizes: "any" },
   },
 };
 
