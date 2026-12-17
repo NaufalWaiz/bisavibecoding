@@ -15,6 +15,13 @@
       "when": 1784728341360,
       "tag": "0001_rls_and_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797326000847,
+      "tag": "0002_subscriptions_payments_quota",
+      "breakpoints": true
     }
   ]
 }

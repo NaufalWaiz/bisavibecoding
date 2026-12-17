@@ -11,14 +11,17 @@ import "server-only";
 import { createOpenAI } from "@ai-sdk/openai";
 import {
   generateObject,
-  generateText,
   streamText as aiStreamText,
   type LanguageModelUsage,
   type CoreMessage,
 } from "ai";
 import type { z } from "zod";
 import { serverEnv } from "@/lib/env";
-import { resolveModel, type ModelTier } from "./models";
+import {
+  resolveModel,
+  resolveModelCandidates,
+  type ModelTier,
+} from "./models";
 import { STREAM_ERROR_MARKER } from "./stream-error";
 
 export type { ModelTier } from "./models";
@@ -40,9 +43,9 @@ function limitRouter() {
   return cachedProvider;
 }
 
-/** Ambil model LimitRouter untuk `tier`. Internal — jangan diekspor keluar lib/ai. */
-function modelFor(tier: ModelTier) {
-  return limitRouter().chat(resolveModel(tier));
+/** Ambil model LimitRouter berdasarkan slug. Internal — jangan diekspor keluar lib/ai. */
+function modelBySlug(slug: string) {
+  return limitRouter().chat(slug);
 }
 
 /** Ringkasan pemakaian token untuk dicatat ke tabel `generations`. */
@@ -53,11 +56,11 @@ export type UsageReport = {
 };
 
 function toUsageReport(
-  tier: ModelTier,
+  modelSlug: string,
   usage: LanguageModelUsage | undefined,
 ): UsageReport {
   return {
-    model: resolveModel(tier),
+    model: modelSlug,
     promptTokens: usage?.promptTokens ?? 0,
     completionTokens: usage?.completionTokens ?? 0,
   };
@@ -72,6 +75,11 @@ export type StreamOptions = {
   maxOutputTokens?: number;
   /** Dipanggil setelah stream selesai — dipakai untuk mencatat biaya. */
   onUsage?: (usage: UsageReport) => void | Promise<void>;
+  /**
+   * Dipanggil tepat satu kali ketika stream berakhir (sukses, gagal, atau dibatalkan).
+   * Dipakai untuk finalisasi/rollback reservasi kuota PRD di server.
+   */
+  onComplete?: (outcome: { ok: boolean; text: string }) => void | Promise<void>;
 };
 
 /**
@@ -139,52 +147,112 @@ export function describeAiError(error: unknown): string {
  */
 export function streamText(options: StreamOptions): Response {
   const tier = options.tier ?? "default";
-
-  // PENTING: AI SDK tidak melempar error ke `textStream` — stream hanya berakhir
-  // kosong dan alasannya dikirim ke `onError`. Tanpa menangkapnya di sini,
-  // kegagalan apa pun tampak seperti balasan kosong di layar user.
-  let streamFailure: unknown = null;
-
-  const result = aiStreamText({
-    model: modelFor(tier),
-    system: options.system,
-    ...(options.messages
-      ? { messages: options.messages }
-      : { prompt: options.prompt ?? "" }),
-    temperature: options.temperature ?? 0.7,
-    maxTokens: options.maxOutputTokens ?? 4000,
-    onError: ({ error }) => {
-      streamFailure = error;
-    },
-    onFinish: async ({ usage }) => {
-      await options.onUsage?.(toUsageReport(tier, usage));
-    },
-  });
+  const candidates = resolveModelCandidates(tier);
 
   const encoder = new TextEncoder();
+  let completed = false;
+  const finishOnce = async (outcome: { ok: boolean; text: string }) => {
+    if (completed) return;
+    completed = true;
+    await options.onComplete?.(outcome);
+  };
+
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       let emitted = 0;
-      try {
-        for await (const chunk of result.textStream) {
-          emitted += chunk.length;
-          controller.enqueue(encoder.encode(chunk));
+      const chunks: string[] = [];
+      let lastFailure: unknown = null;
+
+      for (let i = 0; i < candidates.length; i++) {
+        const modelSlug = candidates[i];
+        let attemptFailure: unknown = null;
+        let attemptEmitted = 0;
+
+        try {
+          const result = aiStreamText({
+            model: modelBySlug(modelSlug),
+            system: options.system,
+            ...(options.messages
+              ? { messages: options.messages }
+              : { prompt: options.prompt ?? "" }),
+            temperature: options.temperature ?? 0.7,
+            maxTokens: options.maxOutputTokens ?? 4000,
+            maxRetries: 0,
+            onError: ({ error }) => {
+              attemptFailure = error;
+            },
+            onFinish: async ({ usage }) => {
+              if (!attemptFailure) {
+                await options.onUsage?.(toUsageReport(modelSlug, usage));
+              }
+            },
+          });
+
+          for await (const chunk of result.textStream) {
+            attemptEmitted += chunk.length;
+            emitted += chunk.length;
+            chunks.push(chunk);
+            controller.enqueue(encoder.encode(chunk));
+          }
+        } catch (error) {
+          attemptFailure ??= error;
         }
-      } catch (error) {
-        streamFailure ??= error;
+
+        if (!attemptFailure && attemptEmitted > 0) {
+          lastFailure = null;
+          break;
+        }
+
+        lastFailure = attemptFailure;
+
+        // Hanya pindah ke backup model kalau belum ada teks yang terlanjur dikirim ke client.
+        if (emitted === 0 && i < candidates.length - 1) {
+          const reason = attemptFailure
+            ? describeAiError(attemptFailure)
+            : "Respons kosong.";
+          console.warn(
+            `[ai] model ${modelSlug} gagal sebelum mengirim teks (${reason}); fallback ke ${candidates[i + 1]}`,
+          );
+          continue;
+        }
+
+        break;
       }
 
       // Stream kosong tanpa error tercatat tetap dianggap gagal: user tidak
       // boleh ditinggalkan dengan layar kosong tanpa penjelasan.
-      if (streamFailure || emitted === 0) {
-        const reason = streamFailure
-          ? describeAiError(streamFailure)
+      if (lastFailure || emitted === 0) {
+        const reason = lastFailure
+          ? describeAiError(lastFailure)
           : "Gateway LLM tidak mengembalikan teks apa pun.";
         console.error(`[ai] stream gagal (tier=${tier}):`, reason);
+        try {
+          await finishOnce({ ok: false, text: "" });
+        } catch (cbError) {
+          console.error("[ai] onComplete gagal saat rollback:", cbError);
+        }
         controller.enqueue(encoder.encode(`${STREAM_ERROR_MARKER}${reason}`));
+      } else {
+        try {
+          await finishOnce({ ok: true, text: chunks.join("") });
+        } catch (cbError) {
+          const reason =
+            cbError instanceof Error
+              ? cbError.message
+              : "Gagal memfinalisasi hasil generasi.";
+          console.error("[ai] onComplete gagal:", cbError);
+          controller.enqueue(encoder.encode(`${STREAM_ERROR_MARKER}${reason}`));
+        }
       }
 
       controller.close();
+    },
+    async cancel() {
+      try {
+        await finishOnce({ ok: false, text: "" });
+      } catch (cbError) {
+        console.error("[ai] onComplete gagal saat cancel:", cbError);
+      }
     },
   });
 
@@ -203,6 +271,8 @@ export type JsonOptions = {
   tier?: ModelTier;
   temperature?: number;
   maxOutputTokens?: number;
+  /** Batas waktu per kandidat model (ms). Default 90 detik agar tidak menggantung. */
+  timeoutMs?: number;
 };
 
 /**
@@ -216,12 +286,22 @@ export type JsonOptions = {
 export function extractJson(text: string): unknown {
   const trimmed = text.trim();
 
-  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  // Strip outer markdown fence secara greedy agar backtick di dalam string JSON tidak memotong isi.
+  const outerFence = trimmed.match(/^```(?:json)?\s*\r?\n?([\s\S]*?)\r?\n?```$/i);
+  const greedyFence = trimmed.match(/```(?:json)?\s*([\s\S]*)\s*```/i);
+
+  const firstBrace = trimmed.indexOf("{");
+  const lastBrace = trimmed.lastIndexOf("}");
+  const braceSlice =
+    firstBrace !== -1 && lastBrace > firstBrace
+      ? trimmed.slice(firstBrace, lastBrace + 1)
+      : null;
+
   const candidates = [
-    fenced?.[1],
     trimmed,
-    // Jatuh ke blok `{...}` terluar kalau model menambah kalimat pengantar.
-    trimmed.slice(trimmed.indexOf("{"), trimmed.lastIndexOf("}") + 1),
+    outerFence?.[1]?.trim(),
+    greedyFence?.[1]?.trim(),
+    braceSlice,
   ];
 
   for (const candidate of candidates) {
@@ -229,7 +309,13 @@ export function extractJson(text: string): unknown {
     try {
       return JSON.parse(candidate);
     } catch {
-      // Coba kandidat berikutnya.
+      // Coba perbaiki trailing comma ringan sebelum '}' atau ']' jika ada.
+      try {
+        const cleaned = candidate.replace(/,\s*([}\]])/g, "$1");
+        return JSON.parse(cleaned);
+      } catch {
+        // Coba kandidat berikutnya.
+      }
     }
   }
 
@@ -241,27 +327,155 @@ export function extractJson(text: string): unknown {
 /**
  * Minta model mengembalikan JSON bebas, TANPA validasi schema.
  *
- * Sengaja memakai `generateText` + parser sendiri, bukan `generateObject`:
- * `generateObject` mengandalkan gateway menghormati `response_format`, dan
- * gateway ini tidak. Validasi + retry dikelola pemanggil — lihat
- * `parseTaskListWithRetry` di `lib/ai/schemas/tasks.ts`.
+ * Memanggil endpoint OpenAI-compatible LimitRouter secara streaming (`stream: true`)
+ * dengan `response_format: { type: "json_object" }`:
+ * - `stream: true` membuat header & chunk langsung mengalir (anti `HeadersTimeoutError` 300s).
+ * - `response_format: { type: "json_object" }` membuat model cepat seperti `glm-5.3-flash`
+ *   patuh menghasilkan JSON murni tanpa keluar format Markdown.
+ * - Dibatasi `timeoutMs` agar tidak pernah menggantung ratusan detik.
  */
 export async function generateJson(
   options: JsonOptions,
 ): Promise<{ data: unknown; usage: UsageReport }> {
   const tier = options.tier ?? "default";
-  const result = await generateText({
-    model: modelFor(tier),
-    system: `${options.system}\n\nPENTING: balas HANYA dengan satu objek JSON valid. Tanpa penjelasan, tanpa teks pembuka, tanpa fence markdown.`,
-    prompt: options.prompt,
-    temperature: options.temperature ?? 0.3,
-    maxTokens: options.maxOutputTokens ?? 12000,
-  });
+  const candidates = resolveModelCandidates(tier);
+  const timeoutMs = options.timeoutMs ?? 150_000;
+  const baseUrl = serverEnv.limitRouterBaseUrl().replace(/\/+$/, "");
+  const apiKey = serverEnv.limitRouterApiKey();
+  let lastError: unknown = null;
 
-  return {
-    data: extractJson(result.text),
-    usage: toUsageReport(tier, result.usage),
-  };
+  for (let i = 0; i < candidates.length; i++) {
+    const modelSlug = candidates[i];
+    const startedAt = Date.now();
+    try {
+      const response = await fetch(`${baseUrl}/chat/completions`, {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        signal: AbortSignal.timeout(timeoutMs),
+        body: JSON.stringify({
+          model: modelSlug,
+          temperature: options.temperature ?? 0.3,
+          max_tokens: options.maxOutputTokens ?? 10000,
+          stream: true,
+          response_format: { type: "json_object" },
+          messages: [
+            {
+              role: "system",
+              content: `${options.system}\n\nPENTING: balas HANYA dengan satu objek JSON valid. Tanpa penjelasan, tanpa teks pembuka, tanpa fence markdown.`,
+            },
+            {
+              role: "user",
+              content: options.prompt,
+            },
+          ],
+        }),
+      });
+
+      if (!response.ok || !response.body) {
+        const errText = await response.text().catch(() => "");
+        throw new Error(
+          errText || `HTTP ${response.status} dari gateway LLM.`,
+        );
+      }
+
+      const reader = response.body
+        .pipeThrough(new TextDecoderStream())
+        .getReader();
+      let buffer = "";
+      const chunks: string[] = [];
+      let finishReason: string | null = null;
+      let promptTokens = 0;
+      let completionTokens = 0;
+      let sawDone = false;
+
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += value;
+
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line.startsWith("data:")) continue;
+          const payload = line.slice(5).trim();
+          if (!payload) continue;
+          if (payload === "[DONE]") {
+            sawDone = true;
+            break;
+          }
+          try {
+            const parsed = JSON.parse(payload) as {
+              choices?: Array<{
+                delta?: { content?: string | null };
+                finish_reason?: string | null;
+              }>;
+              usage?: {
+                prompt_tokens?: number;
+                completion_tokens?: number;
+              };
+            };
+            const deltaContent = parsed.choices?.[0]?.delta?.content;
+            if (typeof deltaContent === "string" && deltaContent.length > 0) {
+              chunks.push(deltaContent);
+            }
+            if (parsed.choices?.[0]?.finish_reason) {
+              finishReason = parsed.choices[0].finish_reason;
+            }
+            if (parsed.usage) {
+              promptTokens = parsed.usage.prompt_tokens ?? promptTokens;
+              completionTokens =
+                parsed.usage.completion_tokens ?? completionTokens;
+            }
+          } catch {
+            // Abaikan fragmen SSE non-JSON jika ada.
+          }
+        }
+
+        if (sawDone) {
+          await reader.cancel().catch(() => undefined);
+          break;
+        }
+      }
+
+      const text = chunks.join("");
+      const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
+
+      console.info(
+        `[ai] generateJson model=${modelSlug} selesai dalam ${elapsedSec}s (len=${text.length}, finish=${finishReason ?? "unknown"})`,
+      );
+
+      if (finishReason === "length") {
+        console.warn(
+          `[ai] generateJson model ${modelSlug} terpotong karena batas maxTokens (len=${text.length})`,
+        );
+      }
+
+      return {
+        data: extractJson(text),
+        usage: {
+          model: modelSlug,
+          promptTokens,
+          completionTokens,
+        },
+      };
+    } catch (error) {
+      const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
+      lastError = error;
+      if (i < candidates.length - 1) {
+        console.warn(
+          `[ai] generateJson model ${modelSlug} gagal setelah ${elapsedSec}s (${describeAiError(error)}); fallback ke ${candidates[i + 1]}`,
+        );
+      }
+    }
+  }
+
+  throw lastError;
 }
 
 export class StructuredGenerationError extends Error {
@@ -298,10 +512,11 @@ export async function generateStructured<T>(
   options: StructuredOptions<T>,
 ): Promise<StructuredResult<T>> {
   const tier = options.tier ?? "default";
+  const modelSlug = resolveModel(tier);
 
   const attempt = async (prompt: string) =>
     generateObject({
-      model: modelFor(tier),
+      model: modelBySlug(modelSlug),
       schema: options.schema,
       schemaName: options.schemaName,
       schemaDescription: options.schemaDescription,
@@ -315,7 +530,7 @@ export async function generateStructured<T>(
     const result = await attempt(options.prompt);
     return {
       data: result.object as T,
-      usage: toUsageReport(tier, result.usage),
+      usage: toUsageReport(modelSlug, result.usage),
     };
   } catch (firstError) {
     const reason =
@@ -327,7 +542,7 @@ export async function generateStructured<T>(
       );
       return {
         data: result.object as T,
-        usage: toUsageReport(tier, result.usage),
+        usage: toUsageReport(modelSlug, result.usage),
       };
     } catch (secondError) {
       throw new StructuredGenerationError(

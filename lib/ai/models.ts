@@ -34,3 +34,26 @@ export function resolveModel(tier: ModelTier = "default"): string {
     ? serverEnv.aiModelPremium()
     : serverEnv.aiModelDefault();
 }
+
+/**
+ * Daftar kandidat model berurutan untuk `tier`:
+ * 1) Model utama untuk `tier` tersebut
+ * 2) `AI_MODEL_FALLBACK` jika diset dan berbeda
+ * 3) Model tier lainnya sebagai cadangan otomatis jika berbeda
+ */
+export function resolveModelCandidates(tier: ModelTier = "default"): string[] {
+  const primary = resolveModel(tier);
+  const explicitFallback = serverEnv.aiModelFallback();
+  const sibling =
+    tier === "premium"
+      ? serverEnv.aiModelDefault()
+      : serverEnv.aiModelPremium();
+
+  const candidates: string[] = [];
+  for (const slug of [primary, explicitFallback, sibling]) {
+    if (slug && !candidates.includes(slug)) {
+      candidates.push(slug);
+    }
+  }
+  return candidates;
+}

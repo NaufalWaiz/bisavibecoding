@@ -26,7 +26,7 @@ Aturan KERAS soal konteks (ini yang membedakan tool ini dari generator biasa):
   harus bisa mengerjakannya hanya dari prompt itu. Rakit dari \`context_slice\`,
   bukan dari seluruh PRD.
 
-Bentuk \`final_prompt\` yang baik (tulis sebagai teks biasa, bukan JSON):
+Bentuk \`final_prompt\` yang baik (tulis sebagai teks biasa dalam 1 string JSON, gunakan \\n untuk baris baru, JANGAN pakai blok triple backtick \`\`\` di dalamnya):
   - Kalimat pembuka: peran + apa yang dibangun + stack.
   - "Tujuan:" satu paragraf pendek.
   - "Konteks:" entity + aturan relevan (dari context_slice).
@@ -35,7 +35,25 @@ Bentuk \`final_prompt\` yang baik (tulis sebagai teks biasa, bukan JSON):
   - "Selesai kalau:" acceptance criteria.
   - Batasan: apa yang TIDAK boleh dikerjakan di task ini.
 
-Bahasa: Indonesia. Jangan menambahkan field di luar schema.`;
+Format output WAJIB berupa SATU objek JSON valid (tanpa teks pembuka/penutup, tanpa markdown fence \`\`\`json) dengan struktur PERSIS seperti ini:
+{
+  "tasks": [
+    {
+      "title": "Judul ringkas diawali kata kerja (3-120 karakter)",
+      "goal": "Satu-dua kalimat tujuan task (10-500 karakter)",
+      "files_touched": ["path/file-1.ts", "path/file-2.ts"],
+      "context_slice": {
+        "entities": ["NamaEntityDariPRD"],
+        "rules": ["Aturan produk/teknis relevan dari PRD"],
+        "dependencies": ["Judul task prasyarat atau prasyarat teknis"]
+      },
+      "acceptance_criteria": ["Kriteria selesai konkret yang bisa diverifikasi"],
+      "final_prompt": "Prompt lengkap mandiri (min. 50 karakter) siap tempel ke AI coding agent"
+    }
+  ]
+}
+
+Bahasa: Indonesia. Jangan menambahkan field di luar struktur JSON di atas. Buat 5–7 task padat untuk MVP, dan jaga setiap \`final_prompt\` ringkas (±60–110 kata, langsung ke poin eksekusi) agar seluruh JSON selesai cepat dan utuh.`;
 
 export type TasksPromptInput = {
   projectName: string;
@@ -90,6 +108,11 @@ export function buildTasksPrompt(input: TasksPromptInput): string {
   if (input.feedback) {
     lines.push(``, `# Perbaikan yang diminta`, input.feedback);
   }
+
+  lines.push(
+    ``,
+    `BALAS HANYA DENGAN SATU OBJEK JSON VALID BERBENTUK {"tasks":[{"title":"...","goal":"...","files_touched":["..."],"context_slice":{"entities":["..."],"rules":["..."],"dependencies":["..."]},"acceptance_criteria":["..."],"final_prompt":"..."}]} TANPA MARKDOWN ATAU TEKS LAIN.`,
+  );
 
   return lines.filter((line) => line !== null).join("\n");
 }

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/supabase/server";
-import { getProfile } from "@/lib/db/queries/profiles";
+import { getUserSubscriptionSummary } from "@/lib/db/queries/subscriptions";
 import { SubscriptionClient } from "./subscription-client";
 
 export const metadata = {
@@ -8,35 +8,31 @@ export const metadata = {
   description: "Lihat harga, paket, dan kuota PRD bisavibecoding.",
 };
 
-function getStarterSandboxLink() {
-  const value = process.env.MIDTRANS_SANDBOX_STARTER_MONTHLY_LINK;
-  if (!value) return undefined;
-
-  try {
-    const url = new URL(value);
-    if (
-      url.origin === "https://app.sandbox.midtrans.com" &&
-      !url.username &&
-      !url.password &&
-      /^\/payment-links\/[\w-]+\/?$/.test(url.pathname)
-    ) {
-      return url.href;
-    }
-  } catch {
-    return undefined;
-  }
-}
-
 export default async function SubscriptionPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const profile = await getProfile(user.id);
+  const summary = await getUserSubscriptionSummary(user.id);
 
   return (
     <SubscriptionClient
-      profilePlan={profile?.plan}
-      starterSandboxLink={getStarterSandboxLink()}
+      subscription={{
+        plan: summary.plan,
+        subscribedPlan: summary.subscribedPlan,
+        billingCycle: summary.billingCycle,
+        accessStatus: summary.accessStatus,
+        isActive: summary.isActive,
+        startedAt: summary.startedAt ? summary.startedAt.toISOString() : null,
+        endsAt: summary.endsAt ? summary.endsAt.toISOString() : null,
+        quota: {
+          used: summary.quota.used,
+          limit: summary.quota.limit,
+          remaining: summary.quota.remaining,
+          resetAt: summary.quota.resetAt
+            ? summary.quota.resetAt.toISOString()
+            : null,
+        },
+      }}
     />
   );
 }

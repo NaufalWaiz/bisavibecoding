@@ -9,7 +9,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { publicEnv } from "@/lib/env";
 
 /** Prefix path yang wajib login. */
-const PROTECTED_PREFIXES = ["/projects"];
+const PROTECTED_PREFIXES = ["/projects", "/subscription"];
 
 /** Path auth yang tidak boleh diakses saat sudah login. */
 const AUTH_PREFIXES = ["/login", "/register"];

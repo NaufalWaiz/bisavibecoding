@@ -22,7 +22,13 @@ import { relations, sql } from "drizzle-orm";
 /* Tipe domain (dipakai juga oleh lapisan AI & UI)                            */
 /* -------------------------------------------------------------------------- */
 
-export type Plan = "free" | "starter" | "pro";
+export type Plan = "free" | "starter" | "pro" | "ultra";
+export type PaidPlan = "starter" | "pro" | "ultra";
+export type SubscriptionBillingCycle = "monthly" | "annual";
+export type SubscriptionAccessStatus = "inactive" | "active" | "expired";
+export type PaymentOrderType = "new" | "upgrade" | "renewal";
+export type PaymentOrderStatus = "pending" | "paid" | "failed" | "expired";
+export type PrdQuotaStatus = "reserved" | "consumed" | "released";
 export type ProjectStatus = "active" | "archived";
 export type DocumentType = "prd" | "sdd" | "erd";
 export type DocumentStatus = "draft" | "locked";
@@ -219,12 +225,135 @@ export const generations = pgTable(
   ],
 );
 
+export const subscriptions = pgTable(
+  "subscriptions",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    plan: text("plan").$type<PaidPlan>().notNull(),
+    billingCycle: text("billing_cycle")
+      .$type<SubscriptionBillingCycle>()
+      .notNull(),
+    status: text("status")
+      .$type<SubscriptionAccessStatus>()
+      .notNull()
+      .default("active"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    lastOrderId: text("last_order_id"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("subscriptions_ends_at_idx").on(table.endsAt)],
+);
+
+export const paymentOrders = pgTable(
+  "payment_orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: text("order_id").notNull().unique(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    plan: text("plan").$type<PaidPlan>().notNull(),
+    billingCycle: text("billing_cycle")
+      .$type<SubscriptionBillingCycle>()
+      .notNull(),
+    orderType: text("order_type")
+      .$type<PaymentOrderType>()
+      .notNull()
+      .default("new"),
+    baseAmount: integer("base_amount").notNull(),
+    discountAmount: integer("discount_amount").notNull().default(0),
+    grossAmount: integer("gross_amount").notNull(),
+    status: text("status")
+      .$type<PaymentOrderStatus>()
+      .notNull()
+      .default("pending"),
+    paymentMethod: text("payment_method").notNull().default("qris"),
+    snapToken: text("snap_token"),
+    snapRedirectUrl: text("snap_redirect_url"),
+    midtransTransactionId: text("midtrans_transaction_id"),
+    midtransTransactionStatus: text("midtrans_transaction_status"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    activatedAt: timestamp("activated_at", { withTimezone: true }),
+    receiptClaimedAt: timestamp("receipt_claimed_at", { withTimezone: true }),
+    receiptSentAt: timestamp("receipt_sent_at", { withTimezone: true }),
+    rawNotification: jsonb("raw_notification").$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("payment_orders_user_id_created_at_idx").on(
+      table.userId,
+      table.createdAt,
+    ),
+    index("payment_orders_status_expires_at_idx").on(
+      table.status,
+      table.expiresAt,
+    ),
+  ],
+);
+
+export const prdQuotaUsages = pgTable(
+  "prd_quota_usages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id").references(() => projects.id, {
+      onDelete: "set null",
+    }),
+    cycleStart: timestamp("cycle_start", { withTimezone: true }).notNull(),
+    cycleEnd: timestamp("cycle_end", { withTimezone: true }).notNull(),
+    status: text("status")
+      .$type<PrdQuotaStatus>()
+      .notNull()
+      .default("reserved"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("prd_quota_usages_user_cycle_status_idx").on(
+      table.userId,
+      table.cycleStart,
+      table.status,
+    ),
+    index("prd_quota_usages_project_status_idx").on(
+      table.projectId,
+      table.status,
+    ),
+  ],
+);
+
 /* -------------------------------------------------------------------------- */
 /* Relasi                                                                      */
 /* -------------------------------------------------------------------------- */
 
-export const profilesRelations = relations(profiles, ({ many }) => ({
+export const profilesRelations = relations(profiles, ({ one, many }) => ({
   projects: many(projects),
+  subscription: one(subscriptions, {
+    fields: [profiles.id],
+    references: [subscriptions.userId],
+  }),
+  paymentOrders: many(paymentOrders),
+  prdQuotaUsages: many(prdQuotaUsages),
 }));
 
 export const projectsRelations = relations(projects, ({ one, many }) => ({
@@ -282,6 +411,31 @@ export const generationsRelations = relations(generations, ({ one }) => ({
   }),
 }));
 
+export const subscriptionsRelations = relations(subscriptions, ({ one }) => ({
+  profile: one(profiles, {
+    fields: [subscriptions.userId],
+    references: [profiles.id],
+  }),
+}));
+
+export const paymentOrdersRelations = relations(paymentOrders, ({ one }) => ({
+  profile: one(profiles, {
+    fields: [paymentOrders.userId],
+    references: [profiles.id],
+  }),
+}));
+
+export const prdQuotaUsagesRelations = relations(prdQuotaUsages, ({ one }) => ({
+  profile: one(profiles, {
+    fields: [prdQuotaUsages.userId],
+    references: [profiles.id],
+  }),
+  project: one(projects, {
+    fields: [prdQuotaUsages.projectId],
+    references: [projects.id],
+  }),
+}));
+
 /* -------------------------------------------------------------------------- */
 /* Tipe hasil select/insert                                                    */
 /* -------------------------------------------------------------------------- */
@@ -295,3 +449,7 @@ export type Task = typeof tasks.$inferSelect;
 export type NewTask = typeof tasks.$inferInsert;
 export type TaskFeedback = typeof taskFeedback.$inferSelect;
 export type Generation = typeof generations.$inferSelect;
+export type Subscription = typeof subscriptions.$inferSelect;
+export type PaymentOrder = typeof paymentOrders.$inferSelect;
+export type NewPaymentOrder = typeof paymentOrders.$inferInsert;
+export type PrdQuotaUsage = typeof prdQuotaUsages.$inferSelect;

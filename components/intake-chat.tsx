@@ -80,6 +80,7 @@ export function IntakeChat({
   const answered = turns.filter((turn) => turn.role === "user").length;
   const clarified = turns.filter((turn) => turn.role === "assistant").length;
   const readyForPrd = clarified > 0;
+  const minLength = turns.length === 0 ? 10 : 2;
 
   // Gulirkan panel percakapannya, bukan halamannya: header project dan navigasi
   // pipeline harus tetap di tempat saat balasan mengalir masuk.
@@ -103,8 +104,12 @@ export function IntakeChat({
 
   async function send(customInput?: string) {
     const idea = (customInput ?? input).trim();
-    if (idea.length < 10) {
-      toast.error("Ceritakan idenya sedikit lebih panjang (min. 10 karakter).");
+    if (idea.length < minLength) {
+      toast.error(
+        turns.length === 0
+          ? "Ceritakan idenya sedikit lebih panjang (min. 10 karakter)."
+          : "Tulis jawaban minimal 2 karakter.",
+      );
       return;
     }
 
@@ -316,7 +321,7 @@ export function IntakeChat({
 
             <Button
               onClick={() => void send()}
-              disabled={busy || input.trim().length < 10}
+              disabled={busy || input.trim().length < minLength}
               size="sm"
               className="gap-1.5 shadow-warm-xs transition-all cursor-pointer"
             >

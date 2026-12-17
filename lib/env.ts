@@ -30,4 +30,20 @@ export const serverEnv = {
   limitRouterBaseUrl: () => required("LIMITROUTER_BASE_URL"),
   aiModelDefault: () => required("AI_MODEL_DEFAULT"),
   aiModelPremium: () => required("AI_MODEL_PREMIUM"),
+  aiModelFallback: () => process.env.AI_MODEL_FALLBACK?.trim() || null,
+  midtransServerKey: () => required("MIDTRANS_SERVER_KEY"),
+  midtransSignatureKey: () =>
+    process.env.MIDTRANS_SIGNATURE_KEY?.trim() || required("MIDTRANS_SERVER_KEY"),
+  midtransClientKey: () => process.env.MIDTRANS_CLIENT_KEY?.trim() ?? "",
+  midtransIsProduction: () => process.env.MIDTRANS_IS_PRODUCTION === "true",
+  appUrl: () => {
+    const raw =
+      process.env.APP_URL?.trim() ||
+      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "") ||
+      "http://localhost:3000";
+    return raw.replace(/\/+$/, "");
+  },
+  resendApiKey: () => process.env.RESEND_API_KEY?.trim() || null,
+  emailFrom: () =>
+    process.env.EMAIL_FROM?.trim() || "bisavibecoding <onboarding@resend.dev>",
 };

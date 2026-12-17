@@ -52,7 +52,7 @@ export async function POST(request: Request) {
       }),
       tier: readTier(body.data.tier),
       temperature: 0.4,
-      maxOutputTokens: 4000,
+      maxOutputTokens: 6000,
       onUsage: async (usage) => {
         try {
           await logGeneration({ projectId: project.id, usage });

@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 const bodySchema = z.object({
   projectId: z.string().min(1, "projectId wajib diisi."),
-  idea: z.string().min(10, "Ceritakan idenya sedikit lebih panjang (min. 10 karakter)."),
+  idea: z.string().trim().min(2, "Tulis pesan minimal 2 karakter."),
   tier: z.unknown().optional(),
 });
 
@@ -30,6 +30,13 @@ export async function POST(request: Request) {
   if (!guard.ok) return guard.response;
 
   const { project } = guard;
+
+  if ((project.conversation ?? []).length === 0 && body.data.idea.length < 10) {
+    return Response.json(
+      { error: "Ceritakan idenya sedikit lebih panjang (min. 10 karakter)." },
+      { status: 400 },
+    );
+  }
 
   try {
     return streamText({
@@ -43,7 +50,7 @@ export async function POST(request: Request) {
       }),
       tier: readTier(body.data.tier),
       temperature: 0.6,
-      maxOutputTokens: 800,
+      maxOutputTokens: 3000,
       onUsage: async (usage) => {
         try {
           await logGeneration({ projectId: project.id, usage });

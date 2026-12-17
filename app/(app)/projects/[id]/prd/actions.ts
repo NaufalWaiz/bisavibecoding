@@ -4,10 +4,16 @@ import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { getProject } from "@/lib/db/queries/projects";
 import {
+  getDocumentByType,
   lockDocument,
   updateDocumentContent,
   upsertDocument,
 } from "@/lib/db/queries/documents";
+import {
+  consumePrdQuotaReservation,
+  releasePrdQuotaReservation,
+  reservePrdQuota,
+} from "@/lib/db/queries/quota";
 import { markStaleTasks } from "@/lib/db/queries/tasks";
 
 export type PrdActionState = {
@@ -30,12 +36,28 @@ export async function savePrdAction(
   const project = await getProject(projectId, user.id);
   if (!project) return { error: "Project tidak ditemukan.", message: null };
 
+  const existing = await getDocumentByType(projectId, user.id, "prd");
+  let reservationId: string | null = null;
+  if (!existing) {
+    const quota = await reservePrdQuota(user.id, projectId);
+    if (!quota.ok) {
+      return { error: quota.message, message: null };
+    }
+    reservationId = quota.reservationId;
+  }
+
   const document = await upsertDocument({
     projectId,
     userId: user.id,
     content,
   });
-  if (!document) return { error: "Gagal menyimpan PRD.", message: null };
+  if (!document) {
+    if (reservationId) await releasePrdQuotaReservation(reservationId);
+    return { error: "Gagal menyimpan PRD.", message: null };
+  }
+  if (reservationId) {
+    await consumePrdQuotaReservation(reservationId);
+  }
 
   revalidatePath(`/projects/${projectId}/prd`);
   return {
